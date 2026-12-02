@@ -30,27 +30,29 @@ On startup, init_db() creates the symptom_logs table if it does not exist yet an
 Running Locally
 Create and activate a virtual environment:
 
-Bash
+```Bash
 python -m venv .venv
 Windows (CMD): .venv\Scripts\activate.bat
 
 Windows (PowerShell): .venv\Scripts\Activate.ps1
 
-macOS / Linux: source .venv/bin/activate
-
+macOS / Linux : source.venv/bin/activate
+```
 Install dependencies and run the tests:
 
-Bash
+```Bash
 pip install -r requirements.txt
 pytest -v
+```
 Start the server:
 
-Bash
+```Bash
 uvicorn main:app --reload
+```
 Open http://127.0.0.1:8000 in your browser.
 
-Key Decisions & Trade-offs
-Pure-Python Postgres driver (pg8000) + manual validation: I hit pydantic-core Rust wheel build issues in my local environment, so I validated inputs directly in validate_symptom_payload() in main.py and used pg8000. It still rejects blank strings, bool values, and out-of-range severities (< 1 or > 10) with 422 errors while keeping installation dependency-light.
+### Key Decisions & Trade-offs
+ I hit pydantic-core Rust wheel build issues in my local environment, so I validated inputs directly in validate_symptom_payload() in main.py and used pg8000. It still rejects blank strings, bool values, and out-of-range severities (< 1 or > 10) with 422 errors while keeping installation dependency-light.
 
 Plain SQL over an ORM: With a single symptom_logs table, parameterized SQL in main.py is easier to read, debug, and walk through than setting up ORM models and migrations.
 
@@ -58,10 +60,8 @@ Diary feed vs. chart ordering: GET /api/symptoms/{patient_id} returns logs sorte
 
 Mocked database in tests: test_main.py swaps get_db() with an in-memory fake cursor/connection so running pytest checks timestamp sorting and 422 validation without touching live Neon data.
 
-Scope boundaries: Per the brief, user authentication, live server deployment, and external health system integrations were intentionally omitted.
-
-Files
-Plaintext
+### Files:
+```Plaintext
 healthtrack/
 ├── main.py           # FastAPI endpoints, input validation, and PostgreSQL queries
 ├── static/
@@ -70,7 +70,8 @@ healthtrack/
 ├── requirements.txt
 ├── .gitignore
 └── README.md
-AI Usage
+```
+### AI Usage
 I used Gemini as a coding assistant while building and refining this project:
 
 Where I used it: Troubleshooting a pydantic-core wheel build error and a pytest 9 plugin mismatch, refactoring @app.on_event("startup") to FastAPI's lifespan handler.
