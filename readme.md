@@ -24,6 +24,7 @@ I used **Neon** for a hosted PostgreSQL database so symptom logs persist outside
 
 ```env
 DATABASE_URL=postgresql://<user>:<password>@<host>/<dbname>?sslmode=require
+```
 On startup, init_db() creates the symptom_logs table if it does not exist yet and seeds sample entries for PT-101 and PT-102 when the table is empty.
 
 Running Locally
