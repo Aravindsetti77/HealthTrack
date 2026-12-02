@@ -1,4 +1,3 @@
-from datetime import datetime
 from fastapi.testclient import TestClient
 import pytest
 
@@ -12,16 +11,7 @@ class FakeCursor:
 
     def execute(self, sql, params=()):
         q = " ".join(sql.split())
-        if q.startswith("SELECT patient_id FROM patients"):
-            pid = params[0]
-            self._rows = [(pid,)] if pid in self.store["patients"] else []
-        elif q.startswith("INSERT INTO patients"):
-            pid, name, pw_hash = params
-            self.store["patients"][pid] = (pid, name, pw_hash)
-        elif q.startswith("SELECT patient_id, full_name, password_hash FROM patients"):
-            pid = params[0]
-            self._rows = [self.store["patients"][pid]] if pid in self.store["patients"] else []
-        elif q.startswith("INSERT INTO symptom_logs"):
+        if q.startswith("INSERT INTO symptom_logs"):
             pid, desc, sev, ts = params
             new_id = len(self.store["logs"]) + 1
             row = (new_id, pid, desc, sev, ts)
@@ -63,51 +53,71 @@ class FakeConn:
 
 @pytest.fixture(autouse=True)
 def mock_external_db(monkeypatch):
-    store = {"patients": {}, "logs": []}
-    main.ACTIVE_SESSIONS.clear()
+    store = {"logs": []}
     monkeypatch.setattr(main, "get_db", lambda: FakeConn(store))
 
 
 client = TestClient(main.app)
 
 
-def test_register_login_and_sorted_diary():
-    reg = client.post(
-        "/api/register",
-        json={"patient_id": "PT-777", "full_name": "Rohan Das", "password": "pass123"},
-    )
-    assert reg.status_code == 201
-    token = reg.json()["token"]
-    headers = {"Authorization": f"Bearer {token}"}
-
-    client.post(
+def test_post_and_get_sorted_by_time():
+    r1 = client.post(
         "/api/symptoms",
-        headers=headers,
-        json={"symptom_description": "Evening migraine", "severity": 8, "timestamp": "2026-12-02T18:00:00Z"},
+        json={
+            "patient_id": "PT-500",
+            "symptom_description": "Afternoon dizziness",
+            "severity": 6,
+            "timestamp": "2026-12-01T15:00:00Z",
+        },
     )
-    client.post(
+    r2 = client.post(
         "/api/symptoms",
-        headers=headers,
-        json={"symptom_description": "Morning nausea", "severity": 4, "timestamp": "2026-12-02T08:00:00Z"},
+        json={
+            "patient_id": "PT-500",
+            "symptom_description": "Morning dizziness",
+            "severity": 4,
+            "timestamp": "2026-12-01T09:00:00Z",
+        },
     )
 
-    res = client.get("/api/symptoms/PT-777?order=asc", headers=headers)
+    assert r1.status_code == 201
+    assert r2.status_code == 201
+
+    res = client.get("/api/symptoms/PT-500?order=asc")
     assert res.status_code == 200
     logs = res.json()
     assert len(logs) == 2
-    assert logs[0]["symptom_description"] == "Morning nausea"
-    assert logs[1]["symptom_description"] == "Evening migraine"
+    assert logs[0]["symptom_description"] == "Morning dizziness"
+    assert logs[1]["symptom_description"] == "Afternoon dizziness"
 
 
-def test_reject_invalid_severity_and_blank_text():
-    reg = client.post(
-        "/api/register",
-        json={"patient_id": "PT-888", "full_name": "Test User", "password": "pass123"},
+@pytest.mark.parametrize("bad_desc", ["", "   "])
+def test_blank_description_rejected(bad_desc):
+    res = client.post(
+        "/api/symptoms",
+        json={
+            "patient_id": "PT-500",
+            "symptom_description": bad_desc,
+            "severity": 5,
+        },
     )
-    headers = {"Authorization": f"Bearer {reg.json()['token']}"}
+    assert res.status_code == 422
 
-    bad_sev = client.post("/api/symptoms", headers=headers, json={"symptom_description": "Cough", "severity": 12})
-    bad_txt = client.post("/api/symptoms", headers=headers, json={"symptom_description": "   ", "severity": 4})
 
-    assert bad_sev.status_code == 422
-    assert bad_txt.status_code == 422
+@pytest.mark.parametrize("bad_val", [0, -1, 11, 15, True, "high"])
+def test_severity_out_of_range(bad_val):
+    res = client.post(
+        "/api/symptoms",
+        json={
+            "patient_id": "PT-500",
+            "symptom_description": "Fatigue",
+            "severity": bad_val,
+        },
+    )
+    assert res.status_code == 422
+
+
+def test_unknown_patient_returns_empty_list():
+    res = client.get("/api/symptoms/UNKNOWN-ID")
+    assert res.status_code == 200
+    assert res.json() == []

@@ -1,12 +1,12 @@
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-import hashlib
 import os
 from pathlib import Path
-import secrets
 import ssl
 from urllib.parse import urlparse
+
 from dotenv import load_dotenv
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 import pg8000.dbapi
@@ -16,13 +16,6 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 DATABASE_URL = os.getenv("DATABASE_URL", "")
-
-# simple in-memory token -> patient_id map for active sessions
-ACTIVE_SESSIONS = {}
-
-app = FastAPI(title="HealthTrack")
-STATIC_DIR.mkdir(exist_ok=True)
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 def get_db():
@@ -42,39 +35,15 @@ def get_db():
     )
 
 
-def hash_password(password, salt=None):
-    if salt is None:
-        salt = secrets.token_hex(16)
-    digest = hashlib.sha256(f"{salt}:{password}".encode("utf-8")).hexdigest()
-    return f"{salt}${digest}"
-
-
-def verify_password(password, stored_hash):
-    if "$" not in stored_hash:
-        return False
-    salt, _ = stored_hash.split("$", 1)
-    return secrets.compare_digest(hash_password(password, salt), stored_hash)
-
-
 def init_db(seed=True):
     conn = get_db()
     cur = conn.cursor()
     try:
         cur.execute(
             """
-            CREATE TABLE IF NOT EXISTS patients (
-                patient_id VARCHAR(64) PRIMARY KEY,
-                full_name VARCHAR(120) NOT NULL,
-                password_hash TEXT NOT NULL,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            )
-            """
-        )
-        cur.execute(
-            """
             CREATE TABLE IF NOT EXISTS symptom_logs (
                 id SERIAL PRIMARY KEY,
-                patient_id VARCHAR(64) NOT NULL REFERENCES patients(patient_id) ON DELETE CASCADE,
+                patient_id VARCHAR(64) NOT NULL,
                 symptom_description TEXT NOT NULL,
                 severity INTEGER NOT NULL CHECK (severity BETWEEN 1 AND 10),
                 timestamp TIMESTAMPTZ NOT NULL
@@ -82,20 +51,10 @@ def init_db(seed=True):
             """
         )
 
-        # seed two demo patients if the database is empty
+        # seed two demo patients once so the UI has data on first load
         if seed:
-            cur.execute("SELECT COUNT(*) FROM patients")
+            cur.execute("SELECT COUNT(*) FROM symptom_logs")
             if cur.fetchone()[0] == 0:
-                demo_pass = hash_password("demo1234")
-                cur.execute(
-                    "INSERT INTO patients (patient_id, full_name, password_hash) VALUES (%s, %s, %s)",
-                    ("PT-101", "Aarav Sharma", demo_pass),
-                )
-                cur.execute(
-                    "INSERT INTO patients (patient_id, full_name, password_hash) VALUES (%s, %s, %s)",
-                    ("PT-102", "Meera Nair", demo_pass),
-                )
-
                 now = datetime.now(timezone.utc)
                 sample_logs = [
                     ("PT-101", "Frontal headache after long screen session", 7, now - timedelta(days=5)),
@@ -118,19 +77,14 @@ def init_db(seed=True):
         conn.close()
 
 
-def get_logged_in_patient(authorization):
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Please log in first")
-    token = authorization.split(" ", 1)[1].strip()
-    patient_id = ACTIVE_SESSIONS.get(token)
-    if not patient_id:
-        raise HTTPException(status_code=401, detail="Session expired. Please log in again")
-    return patient_id
-
-
-def validate_symptom_payload(body, patient_id):
+def validate_symptom_payload(body):
     if not isinstance(body, dict):
         return None, "Request body must be a JSON object"
+
+    raw_pid = body.get("patient_id")
+    if not isinstance(raw_pid, str) or not raw_pid.strip():
+        return None, "Patient ID cannot be empty"
+    patient_id = raw_pid.strip().upper()[:64]
 
     raw_desc = body.get("symptom_description")
     if not isinstance(raw_desc, str) or not raw_desc.strip():
@@ -163,9 +117,15 @@ def validate_symptom_payload(body, patient_id):
     }, None
 
 
-@app.on_event("startup")
-def startup():
+@asynccontextmanager
+async def lifespan(app_instance):
     init_db(seed=True)
+    yield
+
+
+app = FastAPI(title="HealthTrack", lifespan=lifespan)
+STATIC_DIR.mkdir(exist_ok=True)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/")
@@ -173,84 +133,14 @@ def home():
     return FileResponse(STATIC_DIR / "index.html")
 
 
-@app.post("/api/register", status_code=201)
-async def register_patient(request: Request):
-    body = await request.json()
-    pid = str(body.get("patient_id", "")).strip().upper()
-    full_name = str(body.get("full_name", "")).strip()
-    password = str(body.get("password", ""))
-
-    if not pid or len(pid) > 64:
-        return JSONResponse(status_code=422, content={"detail": "Patient ID is required (max 64 chars)"})
-    if not full_name:
-        return JSONResponse(status_code=422, content={"detail": "Full name is required"})
-    if len(password) < 4:
-        return JSONResponse(status_code=422, content={"detail": "Password must be at least 4 characters"})
-
-    conn = get_db()
-    cur = conn.cursor()
-    try:
-        cur.execute("SELECT patient_id FROM patients WHERE patient_id = %s", (pid,))
-        if cur.fetchone():
-            return JSONResponse(status_code=409, content={"detail": "That Patient ID is already registered"})
-
-        cur.execute(
-            "INSERT INTO patients (patient_id, full_name, password_hash) VALUES (%s, %s, %s)",
-            (pid, full_name, hash_password(password)),
-        )
-        conn.commit()
-    finally:
-        cur.close()
-        conn.close()
-
-    token = secrets.token_urlsafe(24)
-    ACTIVE_SESSIONS[token] = pid
-    return {"token": token, "patient_id": pid, "full_name": full_name}
-
-
-@app.post("/api/login")
-async def login_patient(request: Request):
-    body = await request.json()
-    pid = str(body.get("patient_id", "")).strip().upper()
-    password = str(body.get("password", ""))
-
-    if not pid or not password:
-        return JSONResponse(status_code=422, content={"detail": "Patient ID and password are required"})
-
-    conn = get_db()
-    cur = conn.cursor()
-    try:
-        cur.execute("SELECT patient_id, full_name, password_hash FROM patients WHERE patient_id = %s", (pid,))
-        row = cur.fetchone()
-    finally:
-        cur.close()
-        conn.close()
-
-    if not row or not verify_password(password, row[2]):
-        return JSONResponse(status_code=401, content={"detail": "Invalid Patient ID or password"})
-
-    token = secrets.token_urlsafe(24)
-    ACTIVE_SESSIONS[token] = row[0]
-    return {"token": token, "patient_id": row[0], "full_name": row[1]}
-
-
-@app.post("/api/logout")
-def logout_patient(authorization: str = Header(default=None)):
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ", 1)[1].strip()
-        ACTIVE_SESSIONS.pop(token, None)
-    return {"status": "logged_out"}
-
-
 @app.post("/api/symptoms", status_code=201)
-async def add_symptom(request: Request, authorization: str = Header(default=None)):
-    patient_id = get_logged_in_patient(authorization)
+async def add_symptom(request: Request):
     try:
         body = await request.json()
     except Exception:
         return JSONResponse(status_code=422, content={"detail": "Invalid JSON payload"})
 
-    cleaned, err = validate_symptom_payload(body, patient_id)
+    cleaned, err = validate_symptom_payload(body)
     if err:
         return JSONResponse(status_code=422, content={"detail": err})
 
@@ -289,15 +179,10 @@ async def add_symptom(request: Request, authorization: str = Header(default=None
 
 
 @app.get("/api/symptoms/{patient_id}")
-def list_symptoms(
-    patient_id: str,
-    order: str = Query(default="asc"),
-    authorization: str = Header(default=None),
-):
-    logged_in_pid = get_logged_in_patient(authorization)
+def list_symptoms(patient_id: str, order: str = Query(default="asc")):
     pid = patient_id.strip().upper()
-    if pid != logged_in_pid:
-        raise HTTPException(status_code=403, detail="You can only view your own symptom diary")
+    if not pid:
+        raise HTTPException(status_code=400, detail="Patient ID is required")
     if order not in ("asc", "desc"):
         raise HTTPException(status_code=400, detail="Order must be asc or desc")
 
