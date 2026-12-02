@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HealthTrack — Symptom Diary</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #14181c;
+      --surface: #1f262e;
+      --surface-2: #28303a;
+      --border: #333e4b;
+      --text: #e6edf3;
+      --muted: #99aabb;
+      --green: #00e054;
+      --amber: #ff8000;
+      --red: #ee3322;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand span { color: var(--green); }
+
+    .patient-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    input, textarea, select, button {
+      font-family: inherit;
+      font-size: 0.95rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 9px 12px;
+    }
+
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: var(--green);
+    }
+
+    button {
+      background: var(--green);
+      color: #0b110d;
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+
+    #error-banner {
+      display: none;
+      background: rgba(238, 51, 34, 0.14);
+      border: 1px solid var(--red);
+      color: #ffb4ad;
+      padding: 12px 14px;
+      border-radius: 6px;
+      margin-bottom: 18px;
+      font-size: 0.92rem;
+    }
+
+    #status-banner {
+      display: none;
+      background: rgba(0, 224, 84, 0.12);
+      border: 1px solid var(--green);
+      color: #9bf5bc;
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin-bottom: 18px;
+      font-size: 0.9rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    textarea { width: 100%; min-height: 84px; resize: vertical; }
+    input[type="text"], input[type="datetime-local"] { width: 100%; }
+
+    .severity-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--green);
+      padding: 0;
+      border: none;
+      background: transparent;
+    }
+
+    .severity-badge {
+      display: inline-block;
+      min-width: 34px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+    }
+
+    .sev-low { color: var(--green); border: 1px solid var(--green); }
+    .sev-mid { color: var(--amber); border: 1px solid var(--amber); }
+    .sev-high { color: var(--red); border: 1px solid var(--red); }
+
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 240px;
+      width: 100%;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .empty-state {
+      color: var(--muted);
+      padding: 20px 8px;
+      text-align: center;
+      font-size: 0.92rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">Health<span>Track</span> <small style="font-size:0.8rem;color:var(--muted);font-weight:400;">Symptom Log</small></div>
+      <div class="patient-bar">
+        <input id="lookup-patient-id" type="text" value="PT-101" placeholder="Patient ID (e.g. PT-101)" style="width:170px;" />
+        <button id="load-btn" class="btn-ghost" type="button">Load Logs</button>
+      </div>
+    </header>
+
+    <div id="error-banner" role="alert"></div>
+    <div id="status-banner"></div>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Log a Symptom</h2>
+        <form id="symptom-form">
+          <div class="field">
+            <label for="patient-id">Patient ID</label>
+            <input id="patient-id" type="text" value="PT-101" required />
+          </div>
+          <div class="field">
+            <label for="symptom-desc">Symptom Description</label>
+            <textarea id="symptom-desc" placeholder="Describe the symptom, trigger, or context..." required></textarea>
+          </div>
+          <div class="field">
+            <label for="severity">Severity (1–10)</label>
+            <div class="severity-row">
+              <input id="severity" type="range" min="1" max="10" value="5" />
+              <span id="severity-preview" class="severity-badge sev-mid">5</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="timestamp">Timestamp (optional — defaults to now)</label>
+            <input id="timestamp" type="datetime-local" />
+          </div>
+          <button id="submit-btn" type="submit" style="width:100%;">Save Entry</button>
+        </form>
+      </section>
+
+      <div class="right-col">
+        <section class="card">
+          <h2>Severity Trend Over Time</h2>
+          <div class="chart-wrap">
+            <canvas id="severity-chart"></canvas>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Symptom Diary (<span id="active-patient-label">PT-101</span>)</h2>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date / Time</th>
+                  <th>Symptom</th>
+                  <th>Severity</th>
+                </tr>
+              </thead>
+              <tbody id="logs-tbody"></tbody>
+            </table>
+          </div>
+          <div id="empty-state" class="empty-state" style="display:none;">No symptom entries recorded for this patient yet.</div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("symptom-form");
+    const submitBtn = document.getElementById("submit-btn");
+    const loadBtn = document.getElementById("load-btn");
+    const lookupInput = document.getElementById("lookup-patient-id");
+    const patientInput = document.getElementById("patient-id");
+    const descInput = document.getElementById("symptom-desc");
+    const severityInput = document.getElementById("severity");
+    const timestampInput = document.getElementById("timestamp");
+    const severityPreview = document.getElementById("severity-preview");
+    const activePatientLabel = document.getElementById("active-patient-label");
+    const logsTbody = document.getElementById("logs-tbody");
+    const emptyState = document.getElementById("empty-state");
+    const errorBanner = document.getElementById("error-banner");
+    const statusBanner = document.getElementById("status-banner");
+
+    let chartInstance = null;
+
+    function showError(msg) {
+      statusBanner.style.display = "none";
+      errorBanner.textContent = msg;
+      errorBanner.style.display = "block";
+    }
+
+    function showStatus(msg) {
+      errorBanner.style.display = "none";
+      statusBanner.textContent = msg;
+      statusBanner.style.display = "block";
+    }
+
+    function clearBanners() {
+      errorBanner.style.display = "none";
+      statusBanner.style.display = "none";
+    }
+
+    function severityClass(sev) {
+      if (sev <= 3) return "sev-low";
+      if (sev <= 6) return "sev-mid";
+      return "sev-high";
+    }
+
+    function updateSeverityBadge() {
+      const val = Number(severityInput.value);
+      severityPreview.textContent = val;
+      severityPreview.className = `severity-badge ${severityClass(val)}`;
+    }
+
+    function formatTime(isoStr) {
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return isoStr;
+      return d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    }
+
+    function renderChart(logs) {
+      const ctx = document.getElementById("severity-chart").getContext("2d");
+      const labels = logs.map((item) => formatTime(item.timestamp));
+      const values = logs.map((item) => item.severity);
+
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label: "Severity (1–10)",
+            data: values,
+            borderColor: "#00e054",
+            backgroundColor: "rgba(0, 224, 84, 0.14)",
+            borderWidth: 2,
+            pointRadius: 4,
+            pointBackgroundColor: "#00e054",
+            tension: 0.25,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              min: 0,
+              max: 10,
+              ticks: { stepSize: 2, color: "#99aabb" },
+              grid: { color: "#28303a" }
+            },
+            x: {
+              ticks: { color: "#99aabb", maxTicksLimit: 6 },
+              grid: { color: "#28303a" }
+            }
+          },
+          plugins: {
+            legend: { labels: { color: "#e6edf3" } }
+          }
+        }
+      });
+    }
+
+    function renderTable(logs) {
+      logsTbody.innerHTML = "";
+      if (!logs.length) {
+        emptyState.style.display = "block";
+        return;
+      }
+      emptyState.style.display = "none";
+
+      // Show newest entries first in the diary table while chart stays chronological
+      const newestFirst = [...logs].reverse();
+      for (const item of newestFirst) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td style="white-space:nowrap;color:var(--muted);">${formatTime(item.timestamp)}</td>
+          <td>${escapeHtml(item.symptom_description)}</td>
+          <td><span class="severity-badge ${severityClass(item.severity)}">${item.severity}/10</span></td>
+        `;
+        logsTbody.appendChild(tr);
+      }
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    async function fetchPatientLogs(patientId) {
+      const cleanId = patientId.trim();
+      if (!cleanId) {
+        showError("Please enter a valid Patient ID.");
+        return;
+      }
+      activePatientLabel.textContent = cleanId;
+      try {
+        const res = await fetch(`/api/symptoms/${encodeURIComponent(cleanId)}?order=asc`);
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          throw new Error(errBody.detail || `Failed to load logs (HTTP ${res.status}).`);
+        }
+        const logs = await res.json();
+        renderChart(logs);
+        renderTable(logs);
+      } catch (err) {
+        showError(`Could not load symptom logs: ${err.message || "Network error"}`);
+      }
+    }
+
+    severityInput.addEventListener("input", updateSeverityBadge);
+
+    loadBtn.addEventListener("click", () => {
+      clearBanners();
+      patientInput.value = lookupInput.value.trim() || patientInput.value;
+      fetchPatientLogs(lookupInput.value);
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearBanners();
+
+      const payload = {
+        patient_id: patientInput.value.trim(),
+        symptom_description: descInput.value.trim(),
+        severity: Number(severityInput.value),
+      };
+
+      if (timestampInput.value) {
+        payload.timestamp = new Date(timestampInput.value).toISOString();
+      }
+
+      submitBtn.disabled = true;
+      try {
+        const res = await fetch("/api/symptoms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const detail = Array.isArray(data.detail)
+            ? data.detail.map((d) => d.msg).join(", ")
+            : (data.detail || `Submission failed (HTTP ${res.status}).`);
+          throw new Error(detail);
+        }
+
+        descInput.value = "";
+        timestampInput.value = "";
+        lookupInput.value = payload.patient_id;
+        showStatus(`Logged symptom for ${payload.patient_id}.`);
+        await fetchPatientLogs(payload.patient_id);
+      } catch (err) {
+        showError(`Submission failed: ${err.message || "Unable to reach server."}`);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    updateSeverityBadge();
+    fetchPatientLogs(lookupInput.value);
+  </script>
+</body>
+</html>
