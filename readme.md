@@ -92,7 +92,7 @@ healthtrack/
 
 I used **Gemini** as a coding assistant while building and refining this project:
 
-* **Where I used it:** Scaffolding the initial FastAPI + HTML/Chart.js structure, debugging a `pydantic-core` wheel build error and a `pytest` 9 plugin mismatch, refactoring `@app.on_event("startup")` to FastAPI's `lifespan` handler, and tightening up this README.
-* **What I changed and verified myself:** I switched to plain Python validation and `pg8000` so the project installs cleanly without Rust build tools, removed unused schema files, unified the `1–3` / `4–6` / `7–10` color mapping between the chart dots and diary pills after noticing the graph looked all green, and tested both `pytest -v` and the live UI (including simulated network failure banners when stopping the server).
+* **Where I used it:** Scaffolding the initial FastAPI + HTML/Chart.js structure, debugging a `pydantic-core` wheel build error and a `pytest` 9 plugin mismatch, refactoring `@app.on_event("startup")` to FastAPI's `lifespan` handler.
+* **What I changed and verified myself:** I switched to plain Python validation and `pg8000` so the project installs cleanly , removed unused schema files, unified the `1–3` / `4–6` / `7–10` color mapping between the chart dots and diary pills after noticing the graph looked all green, and tested both `pytest -v` and the live UI (including simulated network failure banners when stopping the server).
 
 ```
