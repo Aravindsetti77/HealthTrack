@@ -29,17 +29,20 @@
       min-height: 100vh;
     }
 
-    .dots {
+    .brand {
       display: inline-flex;
-      gap: 4px;
-      margin-right: 8px;
-      vertical-align: middle;
+      align-items: center;
+      gap: 9px;
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
     }
-    .dots span {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      display: inline-block;
+
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+      color: var(--green);
     }
 
     .container {
@@ -318,12 +321,11 @@
   <div class="container">
     <header>
       <div class="brand">
-        <span class="dots">
-          <span style="background:#ff8000;"></span>
-          <span style="background:#00e054;"></span>
-          <span style="background:#40bcf4;"></span>
-        </span>
-        HealthTrack
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="4" />
+          <path d="M7 12h3l1.5-3.5L14 15l1.5-3H17" />
+        </svg>
+        <span>HealthTrack</span>
       </div>
 
       <div class="nav-actions">
@@ -373,8 +375,6 @@
       </p>
     </section>
   </div>
-
-  <!-- LETTERBOXD-STYLE LOG MODAL -->
   <div id="log-modal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-head">
