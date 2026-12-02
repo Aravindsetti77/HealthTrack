@@ -1,48 +1,49 @@
 # HealthTrack
 
-A patient symptom diary and trend-tracking web app built with **FastAPI**, **PostgreSQL** (`pg8000`), **Chart.js**, and a **Letterboxd-inspired** dark interface. Each patient has their own `patient_id` account, logs symptoms over time, sees their severity trend across a unified color scale (`1–3` mild, `4–6` moderate, `7–10` severe), and gets clear feedback when inputs are invalid or requests fail.
+HealthTrack is a patient symptom tracker I built with **FastAPI**, **PostgreSQL**, and **Chart.js**. Each patient gets their own `patient_id` login, logs symptoms over time in a Letterboxd-inspired diary interface, and sees how their severity changes across a line chart and chronological log feed.
 
 ---
 
-## Why Letterboxd for a Symptom Tracker
+## Why I Designed It Like Letterboxd
 
-Logging health notes usually feels like filling out a clunky medical form, which makes people stop after two days. Letterboxd makes tracking habits effortless through three patterns that carry straight into symptom logging:
+Most symptom trackers look like dry hospital intake forms, which is the main reason people stop logging after a day or two. I wanted something closer to how I log movies on Letterboxd—fast, dark-mode, and easy to scan at a glance:
 
-* **Diary-first logging:** A quick "+ Log Symptom" modal with a `1–10` rating selector, optional backdated timestamp, and short clinical note rather than a wall of fields.
-* **Scannable diary feed + trend line:** Date badges and color-coded severity pills in the log feed paired with a chronological line chart so spikes or recovery patterns stand out immediately.
-* **Personal account space:** Each patient logs in with their own `patient_id` and password so entries stay scoped to that patient's diary.
+* **Quick diary modal:** Click **+ Log Symptom**, type what happened, tap a severity score from `1` to `10`, optionally pick an earlier date/time, and save.
+* **Consistent severity colors:** `1–3` (mild) is green, `4–6` (moderate) is amber, and `7–10` (severe) is red—both on the diary badges and on the plotted points in the line chart so spikes stand out right away.
+* **Patient-scoped diary:** You sign in or register with your own `patient_id` so your entries stay tied to your account.
 
 ---
 
 ## External Database Setup (Neon PostgreSQL)
 
-1. Create a free project on [Neon](https://neon.tech) (or use another PostgreSQL instance).
-2. Copy your PostgreSQL connection string from the project dashboard.
-3. Create a `.env` file in the project root (do not commit `.env` to Git):
+I used **Neon** for a hosted PostgreSQL database so data persists outside local files without running a local Postgres server.
+
+1. Created a database on neon and copied the connection string.
+2. Created a `.env` file in the root folder (already in `.gitignore`):
 
 ```env
 DATABASE_URL=postgresql://<user>:<password>@<host>/<dbname>?sslmode=require
 
 ```
 
-On first startup, `main.py` creates the `patients` and `symptom_logs` tables automatically and seeds two sample accounts (`PT-101` and `PT-102`, password `demo1234` for both) if `patients` is empty.
+When the app starts up, `init_db()` creates the `patients` and `symptom_logs` tables if they don't exist yet and seeds two demo accounts (`PT-101` and `PT-102`, password `demo1234` for both) on an empty database so you can test right away.
 
 ---
 
-## Setup & Run Locally
+## Running Locally
+
+Create and activate a virtual environment:
 
 ```bash
 python -m venv .venv
 
 ```
 
-Activate the virtual environment:
-
-* **Windows (Command Prompt):** `.venv\Scripts\activate.bat`
+* **Windows (CMD):** `.venv\Scripts\activate.bat`
 * **Windows (PowerShell):** `.venv\Scripts\Activate.ps1`
 * **macOS / Linux:** `source .venv/bin/activate`
 
-Install dependencies and run tests:
+Install dependencies and run the test suite:
 
 ```bash
 pip install -r requirements.txt
@@ -57,30 +58,29 @@ uvicorn main:app --reload
 
 ```
 
-Open `http://127.0.0.1:8000`, sign in with `PT-101` / `demo1234` (or register a new Patient ID), and log symptoms.
+Open `http://127.0.0.1:8000`, hit **Auto-fill** (`PT-101` / `demo1234`) or register a new `patient_id`, and start logging entries.
 
 ---
 
 ## Key Decisions & Trade-offs
 
-* **Pure-Python PostgreSQL driver (`pg8000`) + plain Python validation:** Avoids `pydantic-core` Rust compilation issues in restricted or mismatched local Python environments while still enforcing non-empty text, severity bounds (`1–10`), `bool` rejection, UTC timestamp normalization, and `422` validation responses.
-* **Parameterized SQL queries instead of a heavy ORM:** Keeps queries explicit, easy to inspect during a code walkthrough, and direct against PostgreSQL (`RETURNING`, `CHECK (severity BETWEEN 1 AND 10)`, foreign keys on `patient_id`).
-* **Consistent severity color scale across UI and chart:** Both the diary badges and Chart.js points use the same `1–3` green (`#00e054`), `4–6` amber (`#ff8000`), and `7–10` red (`#ee3322`) mapping so a high-severity point never looks misleading on the graph.
-* **Mocked DB in `test_main.py`:** Tests registration/login, chronological `GET /api/symptoms/{patient_id}` sorting, empty description rejection, and out-of-range severity checks without touching live external database rows.
-* **Out-of-scope items intentionally left out:** Production deployment, EHR/external health system integrations, and multi-factor/external auth providers were left out per the assessment brief.
+* **Pure-Python Postgres driver (`pg8000`) + manual validation:** I hit `pydantic-core` Rust wheel build issues in my local environment, so instead of fighting compiler toolchains, I validated inputs directly in `validate_symptom_payload()` in `main.py` and used `pg8000`. It still rejects blank strings, `bool` values, and out-of-range severities (`< 1` or `> 10`) with `422` errors, and keeps the setup dependency-light.
+* **Plain SQL over an ORM:** With only two tables (`patients` and `symptom_logs`), writing parameterized SQL directly in `main.py` is easier to read, debug, and walk through than setting up SQLAlchemy models and migrations.
+* **Diary feed vs. chart ordering:** `GET /api/symptoms/{patient_id}` returns logs sorted by `timestamp` so the line chart plots left-to-right chronologically, while the diary table below reverses the display order so your newest entry sits at the top.
+* **Mocked database in tests:** `test_main.py` swaps `get_db()` with an in-memory fake cursor/connection so running `pytest` verifies auth, timestamp sorting, and `422` input validation without polluting the live Neon database.
+* **Scope boundaries:** Per the brief, I skipped production deployment, external EHR integrations, and third-party OAuth providers.
 
 ---
 
-## Project Structure
+## Files
 
 ```text
 healthtrack/
-├── main.py           # FastAPI routes, auth/session helpers, validation, PostgreSQL queries
+├── main.py           # FastAPI endpoints, session tokens, input validation, PostgreSQL queries
 ├── static/
-│   └── index.html    # Letterboxd-inspired login/diary UI, error banners, Chart.js graph
-├── test_main.py      # Automated API & validation tests
+│   └── index.html    # Login/register view, diary feed, error banners, and Chart.js graph
+├── test_main.py      # Pytest suite for auth, sorting, and validation edge cases
 ├── requirements.txt
-├── .env              # Local secrets (gitignored)
 ├── .gitignore
 └── README.md
 
@@ -90,8 +90,9 @@ healthtrack/
 
 ## AI Usage
 
-* **Tools used:** Gemini / AI coding assistant during project scaffolding, debugging, and documentation drafting.
-* **What AI helped with:** Generating initial FastAPI/frontend structure, troubleshooting environment/test warnings (`pytest` fixture mismatch and FastAPI `lifespan`), aligning severity colors across the chart and diary UI, and drafting this `README.md`.
-* **What I verified and changed:** Switched request validation to plain Python in `main.py` to remove the `pydantic-core` build dependency, removed unused files like `schemas.py`, reviewed and simplified helper logic so it matches how I explain the code on camera, and ran `pytest -v` plus manual UI/error-banner checks against the running app.
+I used **Gemini** as a coding assistant while building and refining this project:
+
+* **Where I used it:** Scaffolding the initial FastAPI + HTML/Chart.js structure, debugging a `pydantic-core` wheel build error and a `pytest` 9 plugin mismatch, refactoring `@app.on_event("startup")` to FastAPI's `lifespan` handler, and tightening up this README.
+* **What I changed and verified myself:** I switched to plain Python validation and `pg8000` so the project installs cleanly without Rust build tools, removed unused schema files, unified the `1–3` / `4–6` / `7–10` color mapping between the chart dots and diary pills after noticing the graph looked all green, and tested both `pytest -v` and the live UI (including simulated network failure banners when stopping the server).
 
 ```
