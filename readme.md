@@ -1,4 +1,3 @@
-Markdown
 # HealthTrack
 
 HealthTrack is a patient symptom tracker built with **FastAPI**, **PostgreSQL**, and **Chart.js**. Patients log symptoms under their `patient_id` in a Letterboxd-inspired diary interface, inspect their logs chronologically, and view severity trends over time.
