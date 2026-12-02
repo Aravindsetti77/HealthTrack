@@ -3,18 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HealthTrack — Symptom Diary</title>
+  <title>HealthTrack — Patient Symptom Diary</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
       --bg: #14181c;
       --surface: #1f262e;
-      --surface-2: #28303a;
-      --border: #333e4b;
-      --text: #e6edf3;
+      --surface-2: #2c3440;
+      --border: #384454;
+      --text: #ffffff;
       --muted: #99aabb;
       --green: #00e054;
       --amber: #ff8000;
+      --blue: #40bcf4;
       --red: #ee3322;
     }
 
@@ -25,47 +26,81 @@
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       line-height: 1.5;
-      padding: 24px;
+      min-height: 100vh;
     }
 
-    .container {
-      max-width: 1040px;
-      margin: 0 auto;
+    .dots {
+      display: inline-flex;
+      gap: 4px;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    .dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
     }
 
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 16px;
-      margin-bottom: 24px;
-      flex-wrap: wrap;
-      gap: 12px;
+    /* Auth Gate */
+    #auth-view {
+      max-width: 420px;
+      margin: 72px auto;
+      padding: 0 16px;
     }
 
-    .brand {
-      font-size: 1.5rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
+    .auth-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 28px;
     }
 
-    .brand span { color: var(--green); }
-
-    .patient-bar {
+    .auth-tabs {
       display: flex;
       gap: 8px;
-      align-items: center;
+      margin: 18px 0;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
     }
 
-    input, textarea, select, button {
-      font-family: inherit;
-      font-size: 0.95rem;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 4px;
+    }
+
+    .tab-btn.active {
       color: var(--text);
-      padding: 9px 12px;
+      background: var(--surface-2);
+    }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      font-family: inherit;
     }
 
     input:focus, textarea:focus {
@@ -73,56 +108,106 @@
       border-color: var(--green);
     }
 
-    button {
+    .btn-primary {
+      width: 100%;
       background: var(--green);
-      color: #0b110d;
+      color: #09130c;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
       border: none;
-      font-weight: 700;
+      border-radius: 5px;
+      padding: 11px 16px;
       cursor: pointer;
-      transition: opacity 0.15s ease;
+      font-size: 0.88rem;
     }
 
-    button:hover { opacity: 0.9; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .btn-ghost {
       background: var(--surface-2);
-      color: var(--text);
+      color: var(--muted);
       border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
       font-weight: 600;
+      cursor: pointer;
     }
 
-    #error-banner {
-      display: none;
-      background: rgba(238, 51, 34, 0.14);
-      border: 1px solid var(--red);
-      color: #ffb4ad;
-      padding: 12px 14px;
-      border-radius: 6px;
-      margin-bottom: 18px;
-      font-size: 0.92rem;
+    .btn-ghost:hover { color: var(--text); }
+
+    .demo-hint {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
 
-    #status-banner {
+    /* App Layout */
+    #app-view {
       display: none;
-      background: rgba(0, 224, 84, 0.12);
-      border: 1px solid var(--green);
-      color: #9bf5bc;
-      padding: 10px 14px;
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 24px 18px 60px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .patient-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .patient-pill strong { color: var(--text); }
+
+    .banner {
+      display: none;
+      padding: 11px 14px;
       border-radius: 6px;
       margin-bottom: 18px;
       font-size: 0.9rem;
     }
-
-    .grid {
-      display: grid;
-      grid-template-columns: 340px 1fr;
-      gap: 20px;
-      align-items: start;
+    .banner.error {
+      background: rgba(238, 51, 34, 0.15);
+      border: 1px solid var(--red);
+      color: #ffb3ac;
     }
-
-    @media (max-width: 820px) {
-      .grid { grid-template-columns: 1fr; }
+    .banner.ok {
+      background: rgba(0, 224, 84, 0.14);
+      border: 1px solid var(--green);
+      color: #a6f7c2;
     }
 
     .card {
@@ -130,48 +215,95 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 18px;
+      margin-bottom: 22px;
     }
 
-    .card h2 {
-      font-size: 1rem;
+    .section-title {
+      font-size: 0.78rem;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.08em;
       color: var(--muted);
-      margin-bottom: 14px;
-    }
-
-    .field { margin-bottom: 14px; }
-    .field label {
-      display: block;
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-bottom: 5px;
-    }
-
-    textarea { width: 100%; min-height: 84px; resize: vertical; }
-    input[type="text"], input[type="datetime-local"] { width: 100%; }
-
-    .severity-row {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
       display: flex;
+      justify-content: space-between;
+    }
+
+    .severity-legend {
+      display: flex;
+      gap: 16px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .chart-wrap {
+      height: 230px;
+      position: relative;
+    }
+
+    /* Letterboxd Diary Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      text-align: left;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 12px 10px;
+      border-bottom: 1px solid rgba(56, 68, 84, 0.55);
+      vertical-align: middle;
+    }
+
+    .date-box {
+      display: inline-flex;
+      flex-direction: column;
       align-items: center;
-      gap: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      min-width: 58px;
+      line-height: 1.15;
     }
 
-    input[type="range"] {
-      flex: 1;
-      accent-color: var(--green);
-      padding: 0;
-      border: none;
-      background: transparent;
-    }
-
-    .severity-badge {
-      display: inline-block;
-      min-width: 34px;
-      text-align: center;
+    .date-box .mon {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      color: var(--muted);
       font-weight: 700;
-      font-size: 0.85rem;
-      padding: 3px 8px;
+    }
+
+    .date-box .day {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .time-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .sev-stars {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 4px 10px;
       border-radius: 999px;
       background: var(--surface-2);
     }
@@ -180,232 +312,258 @@
     .sev-mid { color: var(--amber); border: 1px solid var(--amber); }
     .sev-high { color: var(--red); border: 1px solid var(--red); }
 
-    .right-col {
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 13, 16, 0.82);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 100%;
+      max-width: 480px;
+      padding: 22px;
+    }
+
+    .modal-head {
       display: flex;
-      flex-direction: column;
-      gap: 20px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
     }
 
-    .chart-wrap {
-      position: relative;
-      height: 240px;
-      width: 100%;
+    .sev-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 5px;
     }
 
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.92rem;
-    }
-
-    th, td {
-      text-align: left;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    th {
+    .sev-pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
       color: var(--muted);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .empty-state {
-      color: var(--muted);
-      padding: 20px 8px;
+      font-weight: 700;
+      padding: 8px 0;
+      border-radius: 4px;
+      cursor: pointer;
       text-align: center;
-      font-size: 0.92rem;
+      font-size: 0.85rem;
+    }
+
+    .sev-pill.selected-low {
+      background: var(--green);
+      color: #09130c;
+      border-color: var(--green);
+    }
+
+    .sev-pill.selected-mid {
+      background: var(--amber);
+      color: #09130c;
+      border-color: var(--amber);
+    }
+
+    .sev-pill.selected-high {
+      background: var(--red);
+      color: #ffffff;
+      border-color: var(--red);
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="brand">Health<span>Track</span> <small style="font-size:0.8rem;color:var(--muted);font-weight:400;">Symptom Log</small></div>
-      <div class="patient-bar">
-        <input id="lookup-patient-id" type="text" value="PT-101" placeholder="Patient ID (e.g. PT-101)" style="width:170px;" />
-        <button id="load-btn" class="btn-ghost" type="button">Load Logs</button>
+
+  <!-- LOGIN / REGISTER VIEW -->
+  <div id="auth-view">
+    <div class="auth-card">
+      <div class="brand">
+        <span class="dots">
+          <span style="background:#ff8000;"></span>
+          <span style="background:#00e054;"></span>
+          <span style="background:#40bcf4;"></span>
+        </span>
+        HealthTrack
       </div>
-    </header>
+      <p style="color:var(--muted);font-size:0.88rem;margin-top:4px;">Your personal clinical symptom diary.</p>
 
-    <div id="error-banner" role="alert"></div>
-    <div id="status-banner"></div>
+      <div class="auth-tabs">
+        <button id="tab-login" class="tab-btn active" type="button">Sign In</button>
+        <button id="tab-register" class="tab-btn" type="button">New Patient ID</button>
+      </div>
 
-    <div class="grid">
-      <section class="card">
-        <h2>Log a Symptom</h2>
-        <form id="symptom-form">
-          <div class="field">
-            <label for="patient-id">Patient ID</label>
-            <input id="patient-id" type="text" value="PT-101" required />
-          </div>
-          <div class="field">
-            <label for="symptom-desc">Symptom Description</label>
-            <textarea id="symptom-desc" placeholder="Describe the symptom, trigger, or context..." required></textarea>
-          </div>
-          <div class="field">
-            <label for="severity">Severity (1–10)</label>
-            <div class="severity-row">
-              <input id="severity" type="range" min="1" max="10" value="5" />
-              <span id="severity-preview" class="severity-badge sev-mid">5</span>
-            </div>
-          </div>
-          <div class="field">
-            <label for="timestamp">Timestamp (optional — defaults to now)</label>
-            <input id="timestamp" type="datetime-local" />
-          </div>
-          <button id="submit-btn" type="submit" style="width:100%;">Save Entry</button>
-        </form>
-      </section>
+      <div id="auth-error" class="banner error"></div>
 
-      <div class="right-col">
-        <section class="card">
-          <h2>Severity Trend Over Time</h2>
-          <div class="chart-wrap">
-            <canvas id="severity-chart"></canvas>
-          </div>
-        </section>
+      <form id="auth-form">
+        <div class="field">
+          <label for="auth-pid">Patient ID</label>
+          <input id="auth-pid" type="text" placeholder="e.g. PT-101" required />
+        </div>
+        <div class="field" id="name-field" style="display:none;">
+          <label for="auth-name">Full Name</label>
+          <input id="auth-name" type="text" placeholder="Patient full name" />
+        </div>
+        <div class="field">
+          <label for="auth-pass">Password</label>
+          <input id="auth-pass" type="password" placeholder="••••" required />
+        </div>
+        <button id="auth-submit" class="btn-primary" type="submit">Sign In to Diary</button>
+      </form>
 
-        <section class="card">
-          <h2>Symptom Diary (<span id="active-patient-label">PT-101</span>)</h2>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date / Time</th>
-                  <th>Symptom</th>
-                  <th>Severity</th>
-                </tr>
-              </thead>
-              <tbody id="logs-tbody"></tbody>
-            </table>
-          </div>
-          <div id="empty-state" class="empty-state" style="display:none;">No symptom entries recorded for this patient yet.</div>
-        </section>
+      <div class="demo-hint">
+        <span>Demo: <strong>PT-101</strong> / <strong>demo1234</strong></span>
+        <button id="fill-demo" class="btn-ghost" type="button">Auto-fill</button>
       </div>
     </div>
   </div>
 
-  <script>
-    const form = document.getElementById("symptom-form");
-    const submitBtn = document.getElementById("submit-btn");
-    const loadBtn = document.getElementById("load-btn");
-    const lookupInput = document.getElementById("lookup-patient-id");
-    const patientInput = document.getElementById("patient-id");
-    const descInput = document.getElementById("symptom-desc");
-    const severityInput = document.getElementById("severity");
-    const timestampInput = document.getElementById("timestamp");
-    const severityPreview = document.getElementById("severity-preview");
-    const activePatientLabel = document.getElementById("active-patient-label");
-    const logsTbody = document.getElementById("logs-tbody");
-    const emptyState = document.getElementById("empty-state");
-    const errorBanner = document.getElementById("error-banner");
-    const statusBanner = document.getElementById("status-banner");
+  <!-- MAIN DIARY VIEW -->
+  <div id="app-view">
+    <header>
+      <div class="brand">
+        <span class="dots">
+          <span style="background:#ff8000;"></span>
+          <span style="background:#00e054;"></span>
+          <span style="background:#40bcf4;"></span>
+        </span>
+        HealthTrack
+      </div>
 
+      <div class="nav-actions">
+        <span class="patient-pill">ID: <strong id="header-pid"></strong> · <span id="header-name"></span></span>
+        <button id="open-log-modal" class="btn-primary" style="width:auto;padding:8px 14px;" type="button">+ Log Symptom</button>
+        <button id="logout-btn" class="btn-ghost" type="button">Sign Out</button>
+      </div>
+    </header>
+
+    <div id="app-error" class="banner error"></div>
+    <div id="app-status" class="banner ok"></div>
+
+    <section class="card">
+      <div class="section-title">
+        <span>Severity Trend Over Time</span>
+        <span id="entry-count">0 Entries</span>
+      </div>
+      <div class="severity-legend">
+        <span><strong style="color:#00e054;">●</strong> 1–3 Mild</span>
+        <span><strong style="color:#ff8000;">●</strong> 4–6 Moderate</span>
+        <span><strong style="color:#ee3322;">●</strong> 7–10 Severe</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="severity-chart"></canvas>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">
+        <span>Symptom Diary</span>
+        <span>Latest First</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:110px;">Date</th>
+              <th>Symptom & Notes</th>
+              <th style="width:120px;">Severity</th>
+            </tr>
+          </thead>
+          <tbody id="diary-tbody"></tbody>
+        </table>
+      </div>
+      <p id="empty-diary" style="display:none;text-align:center;color:var(--muted);padding:24px 0;">
+        Your diary is empty. Click <strong>+ Log Symptom</strong> to record your first entry.
+      </p>
+    </section>
+  </div>
+
+  <!-- LETTERBOXD-STYLE LOG MODAL -->
+  <div id="log-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <strong style="font-size:1.05rem;">I experienced...</strong>
+        <button id="close-log-modal" class="btn-ghost" type="button">✕</button>
+      </div>
+
+      <form id="log-form">
+        <div class="field">
+          <label for="log-desc">Symptom Description</label>
+          <textarea id="log-desc" rows="3" placeholder="Describe what you felt, triggers, or duration..." required></textarea>
+        </div>
+
+        <div class="field">
+          <label>Severity Rating (1 = Mild, 10 = Severe)</label>
+          <div class="sev-grid" id="sev-buttons"></div>
+        </div>
+
+        <div class="field">
+          <label for="log-ts">Logged Date & Time (optional — defaults to now)</label>
+          <input id="log-ts" type="datetime-local" />
+        </div>
+
+        <button id="save-log-btn" class="btn-primary" type="submit">Save to Diary</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let authMode = "login";
+    let selectedSeverity = 5;
     let chartInstance = null;
 
-    function showError(msg) {
-      statusBanner.style.display = "none";
-      errorBanner.textContent = msg;
-      errorBanner.style.display = "block";
+    const authView = document.getElementById("auth-view");
+    const appView = document.getElementById("app-view");
+    const authError = document.getElementById("auth-error");
+    const appError = document.getElementById("app-error");
+    const appStatus = document.getElementById("app-status");
+
+    function getSession() {
+      const raw = localStorage.getItem("healthtrack_session");
+      return raw ? JSON.parse(raw) : null;
     }
 
-    function showStatus(msg) {
-      errorBanner.style.display = "none";
-      statusBanner.textContent = msg;
-      statusBanner.style.display = "block";
+    function setSession(data) {
+      localStorage.setItem("healthtrack_session", JSON.stringify(data));
     }
 
-    function clearBanners() {
-      errorBanner.style.display = "none";
-      statusBanner.style.display = "none";
+    function clearSession() {
+      localStorage.removeItem("healthtrack_session");
     }
 
-    function severityClass(sev) {
-      if (sev <= 3) return "sev-low";
-      if (sev <= 6) return "sev-mid";
+    function showBanner(el, msg) {
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function hideBanners() {
+      authError.style.display = "none";
+      appError.style.display = "none";
+      appStatus.style.display = "none";
+    }
+
+    function sevClass(s) {
+      if (s <= 3) return "sev-low";
+      if (s <= 6) return "sev-mid";
       return "sev-high";
     }
 
-    function updateSeverityBadge() {
-      const val = Number(severityInput.value);
-      severityPreview.textContent = val;
-      severityPreview.className = `severity-badge ${severityClass(val)}`;
+    function sevSelectedClass(s) {
+      if (s <= 3) return "selected-low";
+      if (s <= 6) return "selected-mid";
+      return "selected-high";
     }
 
-    function formatTime(isoStr) {
-      const d = new Date(isoStr);
-      if (Number.isNaN(d.getTime())) return isoStr;
-      return d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-    }
-
-    function renderChart(logs) {
-      const ctx = document.getElementById("severity-chart").getContext("2d");
-      const labels = logs.map((item) => formatTime(item.timestamp));
-      const values = logs.map((item) => item.severity);
-
-      if (chartInstance) {
-        chartInstance.destroy();
-      }
-
-      chartInstance = new Chart(ctx, {
-        type: "line",
-        data: {
-          labels,
-          datasets: [{
-            label: "Severity (1–10)",
-            data: values,
-            borderColor: "#00e054",
-            backgroundColor: "rgba(0, 224, 84, 0.14)",
-            borderWidth: 2,
-            pointRadius: 4,
-            pointBackgroundColor: "#00e054",
-            tension: 0.25,
-            fill: true
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            y: {
-              min: 0,
-              max: 10,
-              ticks: { stepSize: 2, color: "#99aabb" },
-              grid: { color: "#28303a" }
-            },
-            x: {
-              ticks: { color: "#99aabb", maxTicksLimit: 6 },
-              grid: { color: "#28303a" }
-            }
-          },
-          plugins: {
-            legend: { labels: { color: "#e6edf3" } }
-          }
-        }
-      });
-    }
-
-    function renderTable(logs) {
-      logsTbody.innerHTML = "";
-      if (!logs.length) {
-        emptyState.style.display = "block";
-        return;
-      }
-      emptyState.style.display = "none";
-
-      // Show newest entries first in the diary table while chart stays chronological
-      const newestFirst = [...logs].reverse();
-      for (const item of newestFirst) {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td style="white-space:nowrap;color:var(--muted);">${formatTime(item.timestamp)}</td>
-          <td>${escapeHtml(item.symptom_description)}</td>
-          <td><span class="severity-badge ${severityClass(item.severity)}">${item.severity}/10</span></td>
-        `;
-        logsTbody.appendChild(tr);
-      }
+    function sevColor(s) {
+      if (s <= 3) return "#00e054";
+      if (s <= 6) return "#ff8000";
+      return "#ee3322";
     }
 
     function escapeHtml(str) {
@@ -416,79 +574,251 @@
         .replaceAll('"', "&quot;");
     }
 
-    async function fetchPatientLogs(patientId) {
-      const cleanId = patientId.trim();
-      if (!cleanId) {
-        showError("Please enter a valid Patient ID.");
-        return;
-      }
-      activePatientLabel.textContent = cleanId;
-      try {
-        const res = await fetch(`/api/symptoms/${encodeURIComponent(cleanId)}?order=asc`);
-        if (!res.ok) {
-          const errBody = await res.json().catch(() => ({}));
-          throw new Error(errBody.detail || `Failed to load logs (HTTP ${res.status}).`);
-        }
-        const logs = await res.json();
-        renderChart(logs);
-        renderTable(logs);
-      } catch (err) {
-        showError(`Could not load symptom logs: ${err.message || "Network error"}`);
+    // Build 1-10 severity selector buttons with matching color feedback
+    const sevGrid = document.getElementById("sev-buttons");
+    function renderSeverityButtons() {
+      sevGrid.innerHTML = "";
+      for (let i = 1; i <= 10; i++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = i;
+        btn.className = "sev-pill" + (i === selectedSeverity ? ` ${sevSelectedClass(i)}` : "");
+        btn.addEventListener("click", () => {
+          selectedSeverity = i;
+          renderSeverityButtons();
+        });
+        sevGrid.appendChild(btn);
       }
     }
+    renderSeverityButtons();
 
-    severityInput.addEventListener("input", updateSeverityBadge);
-
-    loadBtn.addEventListener("click", () => {
-      clearBanners();
-      patientInput.value = lookupInput.value.trim() || patientInput.value;
-      fetchPatientLogs(lookupInput.value);
+    // Auth mode tabs
+    document.getElementById("tab-login").addEventListener("click", () => {
+      authMode = "login";
+      document.getElementById("tab-login").classList.add("active");
+      document.getElementById("tab-register").classList.remove("active");
+      document.getElementById("name-field").style.display = "none";
+      document.getElementById("auth-submit").textContent = "Sign In to Diary";
+      hideBanners();
     });
 
-    form.addEventListener("submit", async (e) => {
+    document.getElementById("tab-register").addEventListener("click", () => {
+      authMode = "register";
+      document.getElementById("tab-register").classList.add("active");
+      document.getElementById("tab-login").classList.remove("active");
+      document.getElementById("name-field").style.display = "block";
+      document.getElementById("auth-submit").textContent = "Create Patient Account";
+      hideBanners();
+    });
+
+    document.getElementById("fill-demo").addEventListener("click", () => {
+      document.getElementById("auth-pid").value = "PT-101";
+      document.getElementById("auth-pass").value = "demo1234";
+    });
+
+    document.getElementById("auth-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      clearBanners();
+      hideBanners();
 
+      const endpoint = authMode === "login" ? "/api/login" : "/api/register";
       const payload = {
-        patient_id: patientInput.value.trim(),
-        symptom_description: descInput.value.trim(),
-        severity: Number(severityInput.value),
+        patient_id: document.getElementById("auth-pid").value.trim(),
+        password: document.getElementById("auth-pass").value,
       };
-
-      if (timestampInput.value) {
-        payload.timestamp = new Date(timestampInput.value).toISOString();
+      if (authMode === "register") {
+        payload.full_name = document.getElementById("auth-name").value.trim();
       }
 
-      submitBtn.disabled = true;
       try {
-        const res = await fetch("/api/symptoms", {
+        const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const detail = Array.isArray(data.detail)
-            ? data.detail.map((d) => d.msg).join(", ")
-            : (data.detail || `Submission failed (HTTP ${res.status}).`);
-          throw new Error(detail);
+          throw new Error(data.detail || "Authentication failed");
         }
-
-        descInput.value = "";
-        timestampInput.value = "";
-        lookupInput.value = payload.patient_id;
-        showStatus(`Logged symptom for ${payload.patient_id}.`);
-        await fetchPatientLogs(payload.patient_id);
+        setSession(data);
+        enterApp();
       } catch (err) {
-        showError(`Submission failed: ${err.message || "Unable to reach server."}`);
-      } finally {
-        submitBtn.disabled = false;
+        showBanner(authError, err.message || "Unable to connect to server");
       }
     });
 
-    updateSeverityBadge();
-    fetchPatientLogs(lookupInput.value);
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+      const session = getSession();
+      if (session) {
+        fetch("/api/logout", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.token}` },
+        }).catch(() => {});
+      }
+      clearSession();
+      appView.style.display = "none";
+      authView.style.display = "block";
+    });
+
+    // Modal open/close
+    const modal = document.getElementById("log-modal");
+    document.getElementById("open-log-modal").addEventListener("click", () => modal.classList.add("open"));
+    document.getElementById("close-log-modal").addEventListener("click", () => modal.classList.remove("open"));
+
+    function renderDiary(logs) {
+      const tbody = document.getElementById("diary-tbody");
+      const empty = document.getElementById("empty-diary");
+      document.getElementById("entry-count").textContent = `${logs.length} ${logs.length === 1 ? "Entry" : "Entries"}`;
+
+      tbody.innerHTML = "";
+      if (!logs.length) {
+        empty.style.display = "block";
+        return;
+      }
+      empty.style.display = "none";
+
+      // Show latest diary entries at top
+      for (const item of [...logs].reverse()) {
+        const d = new Date(item.timestamp);
+        const mon = d.toLocaleString("en-US", { month: "short" });
+        const day = d.getDate();
+        const timeStr = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>
+            <div class="date-box">
+              <span class="mon">${mon}</span>
+              <span class="day">${day}</span>
+            </div>
+            <div class="time-sub">${timeStr}</div>
+          </td>
+          <td style="font-size:0.96rem;">${escapeHtml(item.symptom_description)}</td>
+          <td><span class="sev-stars ${sevClass(item.severity)}">★ ${item.severity}/10</span></td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderChart(logs) {
+      const ctx = document.getElementById("severity-chart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+
+      const pointColors = logs.map((l) => sevColor(l.severity));
+
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: logs.map((l) =>
+            new Date(l.timestamp).toLocaleString([], {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          ),
+          datasets: [{
+            label: "Severity (1–10)",
+            data: logs.map((l) => l.severity),
+            borderColor: "#7f93a8",
+            backgroundColor: "rgba(127, 147, 168, 0.12)",
+            pointBackgroundColor: pointColors,
+            pointBorderColor: pointColors,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            borderWidth: 2,
+            tension: 0.25,
+            fill: true,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 10, ticks: { stepSize: 2, color: "#99aabb" }, grid: { color: "#2c3440" } },
+            x: { ticks: { color: "#99aabb", maxTicksLimit: 6 }, grid: { color: "#2c3440" } },
+          },
+          plugins: { legend: { display: false } },
+        },
+      });
+    }
+
+    async function loadLogs() {
+      const session = getSession();
+      if (!session) return;
+
+      try {
+        const res = await fetch(`/api/symptoms/${encodeURIComponent(session.patient_id)}?order=asc`, {
+          headers: { Authorization: `Bearer ${session.token}` },
+        });
+        if (res.status === 401) {
+          clearSession();
+          appView.style.display = "none";
+          authView.style.display = "block";
+          showBanner(authError, "Session expired. Please sign in again.");
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to load diary");
+        renderChart(data);
+        renderDiary(data);
+      } catch (err) {
+        showBanner(appError, `Could not load symptom logs: ${err.message || "Network error"}`);
+      }
+    }
+
+    document.getElementById("log-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideBanners();
+      const session = getSession();
+      if (!session) return;
+
+      const payload = {
+        symptom_description: document.getElementById("log-desc").value.trim(),
+        severity: selectedSeverity,
+      };
+      const tsVal = document.getElementById("log-ts").value;
+      if (tsVal) payload.timestamp = new Date(tsVal).toISOString();
+
+      const btn = document.getElementById("save-log-btn");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/symptoms", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "Failed to save log");
+
+        document.getElementById("log-desc").value = "";
+        document.getElementById("log-ts").value = "";
+        selectedSeverity = 5;
+        renderSeverityButtons();
+        modal.classList.remove("open");
+        showBanner(appStatus, "Logged to your symptom diary.");
+        await loadLogs();
+      } catch (err) {
+        modal.classList.remove("open");
+        showBanner(appError, `Submission failed: ${err.message || "Network error"}`);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    function enterApp() {
+      const session = getSession();
+      if (!session) return;
+      document.getElementById("header-pid").textContent = session.patient_id;
+      document.getElementById("header-name").textContent = session.full_name;
+      authView.style.display = "none";
+      appView.style.display = "block";
+      loadLogs();
+    }
+
+    if (getSession()) enterApp();
   </script>
 </body>
 </html>
