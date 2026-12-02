@@ -62,10 +62,10 @@ Mocked database in tests: test_main.py swaps get_db() with an in-memory fake cur
 ### Files:
 ```Plaintext
 healthtrack/
-├── main.py           # FastAPI endpoints, input validation, and PostgreSQL queries
+├── main.py 
 ├── static/
-│   └── index.html    # Letterboxd-inspired diary UI, error banners, and Chart.js graph
-├── test_main.py      # Pytest suite for sorting and validation edge cases
+│   └── index.html 
+├── test_main.py      
 ├── requirements.txt
 ├── .gitignore
 └── README.md
@@ -73,6 +73,6 @@ healthtrack/
 ### AI Usage
 I used Gemini as a coding assistant while building and refining this project:
 
-Where I used it: Troubleshooting a pydantic-core wheel build error and a pytest 9 plugin mismatch, refactoring @app.on_event("startup") to FastAPI's lifespan handler.
+Where I used it: Troubleshooting a pydantic-core wheel build error and a pytest 9 plugin mismatch, refactoring @app.on_event("startup") to FastAPI's lifespan handler, last minute debugging after the full health checkup of the Application.
 
 What I changed and verified myself: Created the initial FastAPI + HTML/Chart.js structure,switched to plain Python validation and pg8000 so the project installs cleanly , removed unused schema and authentication code to stick strictly to the brief, unified the 1–3 / 4–6 / 7–10 color mapping between the chart dots and diary pills, and verified both pytest -v and the live UI (including error banners when stopping the server).
