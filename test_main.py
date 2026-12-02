@@ -1,6 +1,8 @@
 from fastapi.testclient import TestClient
 import pytest
+
 import main
+
 
 @pytest.fixture(autouse=True)
 def temp_db(tmp_path, monkeypatch):
@@ -8,7 +10,9 @@ def temp_db(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "test.db")
     main.init_db(seed=False)
 
+
 client = TestClient(main.app)
+
 
 def test_post_and_get_sorted_by_time():
     res_later = client.post(
@@ -53,7 +57,7 @@ def test_blank_description_rejected():
     assert res.status_code == 422
 
 
-@pytest.mark.parametrize("bad_val", [0, -1, 11, 15])
+@pytest.mark.parametrize("bad_val", [0, -1, 11, 15, True, "high"])
 def test_severity_out_of_range(bad_val):
     res = client.post(
         "/api/symptoms",
@@ -64,6 +68,7 @@ def test_severity_out_of_range(bad_val):
         },
     )
     assert res.status_code == 422
+
 
 def test_missing_patient_logs_empty():
     res = client.get("/api/symptoms/UNKNOWN-ID")

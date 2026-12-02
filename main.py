@@ -1,10 +1,10 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import sqlite3
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from schemas import SymptomCreate, SymptomResponse
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "healthtrack.db"
@@ -14,10 +14,12 @@ app = FastAPI(title="HealthTrack")
 STATIC_DIR.mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+
 def get_db():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
 
 def init_db(seed=True):
     conn = get_db()
@@ -53,6 +55,50 @@ def init_db(seed=True):
         conn.close()
 
 
+def validate_symptom_payload(body):
+    if not isinstance(body, dict):
+        return None, "Request body must be a JSON object"
+
+    raw_pid = body.get("patient_id")
+    if not isinstance(raw_pid, str) or not raw_pid.strip():
+        return None, "Patient ID cannot be empty"
+    patient_id = raw_pid.strip()[:100]
+
+    raw_desc = body.get("symptom_description")
+    if not isinstance(raw_desc, str) or not raw_desc.strip():
+        return None, "Symptom description cannot be empty"
+    symptom_description = raw_desc.strip()[:500]
+
+    raw_sev = body.get("severity")
+    # bool is a subclass of int in Python, so reject True/False explicitly
+    if isinstance(raw_sev, bool) or not isinstance(raw_sev, int):
+        return None, "Severity must be a whole number from 1 to 10"
+    if raw_sev < 1 or raw_sev > 10:
+        return None, "Severity must be between 1 and 10"
+
+    raw_ts = body.get("timestamp")
+    if raw_ts is None or raw_ts == "":
+        ts = datetime.now(timezone.utc)
+    elif isinstance(raw_ts, str):
+        try:
+            parsed = datetime.fromisoformat(raw_ts.replace("Z", "+00:00"))
+        except ValueError:
+            return None, "Invalid timestamp format"
+        if parsed.tzinfo is None:
+            ts = parsed.replace(tzinfo=timezone.utc)
+        else:
+            ts = parsed.astimezone(timezone.utc)
+    else:
+        return None, "Timestamp must be an ISO string"
+
+    return {
+        "patient_id": patient_id,
+        "symptom_description": symptom_description,
+        "severity": raw_sev,
+        "timestamp": ts.isoformat(),
+    }, None
+
+
 @app.on_event("startup")
 def startup():
     init_db(seed=True)
@@ -63,16 +109,27 @@ def home():
     return FileResponse(STATIC_DIR / "index.html")
 
 
-@app.post("/api/symptoms", response_model=SymptomResponse, status_code=201)
-def add_symptom(data: SymptomCreate):
-    ts = data.timestamp or datetime.now(timezone.utc)
-    ts_str = ts.isoformat()
+@app.post("/api/symptoms", status_code=201)
+async def add_symptom(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(status_code=422, content={"detail": "Invalid JSON payload"})
+
+    cleaned, err = validate_symptom_payload(body)
+    if err:
+        return JSONResponse(status_code=422, content={"detail": err})
 
     conn = get_db()
     try:
         cur = conn.execute(
             "INSERT INTO symptom_logs (patient_id, symptom_description, severity, timestamp) VALUES (?, ?, ?, ?)",
-            (data.patient_id, data.symptom_description, data.severity, ts_str),
+            (
+                cleaned["patient_id"],
+                cleaned["symptom_description"],
+                cleaned["severity"],
+                cleaned["timestamp"],
+            ),
         )
         conn.commit()
         row = conn.execute(
@@ -84,10 +141,10 @@ def add_symptom(data: SymptomCreate):
     finally:
         conn.close()
 
-    return SymptomResponse(**dict(row))
+    return dict(row)
 
 
-@app.get("/api/symptoms/{patient_id}", response_model=list[SymptomResponse])
+@app.get("/api/symptoms/{patient_id}")
 def list_symptoms(patient_id: str, order: str = Query(default="asc")):
     pid = patient_id.strip()
     if not pid:
@@ -99,6 +156,7 @@ def list_symptoms(patient_id: str, order: str = Query(default="asc")):
 
     conn = get_db()
     try:
+        # sort by actual timestamp rather than raw string order
         rows = conn.execute(
             f"""
             SELECT id, patient_id, symptom_description, severity, timestamp
@@ -113,4 +171,4 @@ def list_symptoms(patient_id: str, order: str = Query(default="asc")):
     finally:
         conn.close()
 
-    return [SymptomResponse(**dict(r)) for r in rows]
+    return [dict(r) for r in rows]
